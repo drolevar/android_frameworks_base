@@ -23,6 +23,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.RemoteException;
 import android.os.SELinux;
+import android.os.SystemProperties;
 import android.util.Slog;
 
 import com.android.server.biometrics.BiometricsProto;
@@ -78,7 +79,8 @@ public class FingerprintUpdateActiveUserClient extends StartUserClient<ISession,
             return;
         }
 
-        int firstSdkInt = Build.VERSION.DEVICE_INITIAL_SDK_INT;
+        int firstSdkInt = Math.max(Build.VERSION.DEVICE_INITIAL_SDK_INT,
+                SystemProperties.getInt("ro.board.first_api_level", 0));
         if (firstSdkInt < Build.VERSION_CODES.BASE) {
             Slog.e(TAG, "First SDK version " + firstSdkInt + " is invalid; must be " +
                     "at least VERSION_CODES.BASE");
