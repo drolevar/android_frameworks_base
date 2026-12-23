@@ -601,6 +601,7 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
     protected static final String LOG_TAG = "DevicePolicyManager";
 
     private static final String ATTRIBUTION_TAG = "DevicePolicyManagerService";
+    private static final String GOOGLE_RESTORE_PACKAGE = "com.google.android.apps.restore";
 
     static final boolean VERBOSE_LOG = false; // DO NOT SUBMIT WITH TRUE
 
@@ -10287,9 +10288,28 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
         Preconditions.checkCallAuthorization(hasCrossUsersPermission(caller, userId)
                 || hasFullCrossUsersPermission(caller, userId));
 
+        final ComponentName profileOwner;
+        final boolean isSupervisionProfileOwner;
         synchronized (getLockObject()) {
-            return mDeviceAdmins.getProfileOwnerComponent(userId);
+            profileOwner = mDeviceAdmins.getProfileOwnerComponent(userId);
+            isSupervisionProfileOwner = isSupervisionComponentLocked(profileOwner);
         }
+        if (profileOwner != null
+                && isSupervisionProfileOwner
+                && !isManagedProfile(userId)
+                && isCallerPackage(caller.getUid(), GOOGLE_RESTORE_PACKAGE)) {
+            return null;
+        }
+        return profileOwner;
+    }
+
+    private boolean isCallerPackage(int uid, String targetPackage) {
+        if (UserHandle.getAppId(uid) < Process.FIRST_APPLICATION_UID) {
+            return false;
+        }
+        final String[] packages = mInjector.binderWithCleanCallingIdentity(
+                () -> mInjector.getPackageManager().getPackagesForUid(uid));
+        return packages != null && packages.length == 1 && targetPackage.equals(packages[0]);
     }
 
     // Returns the active profile owner for this user or null if the current user has no
